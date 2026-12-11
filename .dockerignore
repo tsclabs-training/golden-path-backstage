@@ -1,8 +1,15 @@
 .git
+.github
 .yarn/cache
 .yarn/install-state.gz
 node_modules
-packages/*/src
+dist-types
+packages/*/dist
 packages/*/node_modules
-plugins
+plugins/*/dist
+plugins/*/node_modules
 *.local.yaml
+# local credentials, never part of an image
+.envrc
+kc.yaml
+app-config.local.yaml

@@ -1,5 +1,5 @@
 app:
-  title: Scaffolded Backstage App
+  title: BeanScale Backstage
   baseUrl: http://localhost:3000
 
   # Enable all packages by default, this will discover packages from packages/app/package.json
@@ -68,11 +68,6 @@ app:
               row: 2
               width: 4
               height: 4
-            - component: HomePageRandomJoke
-              column: 8
-              row: 2
-              width: 4
-              height: 4
             - component: HomePageToolkit
               column: 4
               row: 6
@@ -95,7 +90,7 @@ app:
               height: 4
 
 organization:
-  name: My Company
+  name: BeanScale
 
 backend:
   # Used for enabling authentication, secret is shared by all backend plugins
@@ -161,9 +156,37 @@ techdocs:
     type: 'local' # Alternatives - 'googleGcs' or 'awsS3'. Read documentation for using alternatives.
 
 auth:
-  # see https://backstage.io/docs/auth/ to learn about auth providers
+  environment: development
   providers:
-    # See https://backstage.io/docs/auth/guest/provider
+    # Keycloak sign-in through the generic OIDC provider, see https://backstage.io/docs/auth/oidc
+    # The Keycloak client comes from deploy/keycloak/backstage-identity.yaml (Crossplane);
+    # `source deploy/keycloak/env.sh` exports the KEYCLOAK_* variables and NODE_EXTRA_CA_CERTS
+    # (the course Keycloak uses a certificate from the private course CA)
+    oidc:
+      development:
+        # https://keycloak.i.learncloudnative.eu/realms/beanscale/.well-known/openid-configuration
+        metadataUrl: ${KEYCLOAK_METADATA_URL}
+        clientId: ${KEYCLOAK_CLIENT_ID}
+        clientSecret: ${KEYCLOAK_CLIENT_SECRET}
+        prompt: auto
+        signIn:
+          resolvers:
+            # Keycloak user "jdoe@example.com" signs in as catalog User "jdoe"
+            - resolver: emailLocalPartMatchingUserEntityName
+    # GitHub is not offered on the sign-in page; GitHub Insights uses it to call the
+    # GitHub API on behalf of the signed-in user
+    github:
+      development:
+        clientId: ${AUTH_GITHUB_CLIENT_ID}
+        clientSecret: ${AUTH_GITHUB_CLIENT_SECRET}
+        ## uncomment if using GitHub Enterprise
+        # enterpriseInstanceUrl: ${AUTH_GITHUB_ENTERPRISE_INSTANCE_URL}
+        ## uncomment to set lifespan of user session
+        # sessionDuration: { hours: 24 } # supports `ms` library format (e.g. '24h', '2 days'), ISO duration, "human duration" as used in code
+        signIn:
+          resolvers:
+            # See https://backstage.io/docs/auth/github/provider#resolvers for more resolvers
+            - resolver: userIdMatchingUserEntityAnnotation
     guest: {}
   # see https://backstage.io/docs/ai/mcp-actions#client-id-metadata-documents
   # to learn more about client id metadata documents
@@ -186,34 +209,22 @@ catalog:
     entityFilename: catalog-info.yaml
     pullRequestBranchName: backstage-integration
   rules:
-    - allow: [Component, System, API, Resource, Location]
-  locations:
-    # Local example data, file locations are relative to the backend process, typically `packages/backend`
-    - type: file
-      target: ../../examples/entities.yaml
-
-    # Local example template
-    - type: file
-      target: ../../examples/template/template.yaml
-      rules:
-        - allow: [Template]
-
-    # Local example organizational data
-    - type: file
-      target: ../../examples/org.yaml
-      rules:
-        - allow: [User, Group]
-
-    ## Uncomment these lines to add more example data
-    # - type: url
-    #   target: https://github.com/backstage/backstage/blob/master/packages/catalog-model/examples/all.yaml
-
-    ## Uncomment these lines to add an example org
-    # - type: url
-    #   target: https://github.com/backstage/backstage/blob/master/packages/catalog-model/examples/acme-corp.yaml
-    #   rules:
-    #     - allow: [User, Group]
-
+    - allow:
+        [
+          Component,
+          System,
+          API,
+          Resource,
+          Location,
+          Template,
+          User,
+          Group,
+          Domain,
+        ]
+  # Where entities come from (locations, GitHub discovery providers) depends on the
+  # environment, so it is not part of the image: configure catalog.locations and
+  # catalog.providers in the deployment's config (local: app-config.local.yaml)
+  locations: []
 kubernetes:
   # see https://backstage.io/docs/features/kubernetes/configuration for kubernetes configuration options
 
@@ -224,5 +235,5 @@ permission:
 
 # see https://backstage.io/docs/ai/mcp-actions for more details
 mcpActions:
-  name: 'My Company Backstage' # defaults to "backstage"
+  name: 'BeanScale Backstage' # defaults to "backstage"
   description: 'Tools for managing your software catalog, creating new services from templates, and exploring your developer portal' # optional

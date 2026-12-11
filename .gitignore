@@ -54,3 +54,12 @@ e2e-test-report/
 
 # Cache
 .cache/
+
+# Local kubeconfig
+kc.yaml
+
+# Local config overrides
+app-config.local.yaml
+
+# Local credentials (direnv)
+.envrc

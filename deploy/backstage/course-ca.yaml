@@ -1,0 +1,15 @@
+# Keycloak's certificate comes from course-issuer, a private CA. A certificate from the same
+# issuer brings that CA as ca.crt into this namespace; Backstage trusts it.
+# Only ca.crt is used; the certificate itself serves nothing.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: course-ca
+spec:
+  secretName: course-ca
+  commonName: course-ca.backstage.svc
+  dnsNames:
+    - course-ca.backstage.svc
+  issuerRef:
+    kind: ClusterIssuer
+    name: course-issuer

@@ -1,0 +1,29 @@
+# Settings for Backstage in the cluster, loaded after app-config.yaml and
+# app-config.production.yaml from the image.
+app:
+  baseUrl: https://backstage.i.learncloudnative.eu
+
+backend:
+  baseUrl: https://backstage.i.learncloudnative.eu
+  cors:
+    origin: https://backstage.i.learncloudnative.eu
+
+catalog:
+  # Replaces the example data from app-config.production.yaml; the GitHub
+  # discovery providers from app-config.yaml stay active
+  locations:
+    - type: url
+      target: https://github.com/thschue/backstage-prep-main-repo/blob/main/config.yaml
+
+# Show workloads of the cluster Backstage runs in. Read access comes from the
+# ClusterRole in rbac.yaml; without serviceAccountToken the pod's own token is used.
+kubernetes:
+  serviceLocatorMethod:
+    type: multiTenant
+  clusterLocatorMethods:
+    - type: config
+      clusters:
+        - name: golden-path
+          url: https://kubernetes.default.svc
+          authProvider: serviceAccount
+          caFile: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt

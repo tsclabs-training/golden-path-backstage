@@ -28,12 +28,17 @@ backend.add(import('@backstage/plugin-auth-backend'));
 // See https://backstage.io/docs/backend-system/building-backends/migrating#the-auth-plugin
 backend.add(import('@backstage/plugin-auth-backend-module-guest-provider'));
 // See https://backstage.io/docs/auth/guest/provider
+// Keycloak sign-in, see https://backstage.io/docs/auth/oidc
+backend.add(import('@backstage/plugin-auth-backend-module-oidc-provider'));
+// GitHub OAuth, used by GitHub Insights to call the GitHub API on behalf of the user
+backend.add(import('@backstage/plugin-auth-backend-module-github-provider'));
 
 // catalog plugin
 backend.add(import('@backstage/plugin-catalog-backend'));
 backend.add(
   import('@backstage/plugin-catalog-backend-module-scaffolder-entity-model'),
 );
+backend.add(import('@backstage/plugin-catalog-backend-module-github'));
 
 // See https://backstage.io/docs/features/software-catalog/configuration#subscribing-to-catalog-errors
 backend.add(import('@backstage/plugin-catalog-backend-module-logs'));
@@ -55,6 +60,10 @@ backend.add(import('@backstage/plugin-search-backend-module-pg'));
 // search collators
 backend.add(import('@backstage/plugin-search-backend-module-catalog'));
 backend.add(import('@backstage/plugin-search-backend-module-techdocs'));
+backend.add(import('@backstage-community/search-backend-module-adr'));
+
+// adr plugin
+backend.add(import('@backstage-community/plugin-adr-backend'));
 
 // kubernetes plugin
 backend.add(import('@backstage/plugin-kubernetes-backend'));

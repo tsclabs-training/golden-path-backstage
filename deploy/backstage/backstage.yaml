@@ -1,0 +1,142 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backstage
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: backstage
+  template:
+    metadata:
+      labels:
+        app: backstage
+    spec:
+      serviceAccountName: backstage
+      containers:
+        - name: backstage
+          # Set in kustomization.yaml (images)
+          image: backstage
+          args:
+            - packages/backend
+            - --config
+            - app-config.yaml
+            - --config
+            - app-config.production.yaml
+            - --config
+            - /etc/backstage/app-config.cluster.yaml
+          command: [node]
+          ports:
+            - containerPort: 7007
+              name: http
+          env:
+            - name: POSTGRES_HOST
+              value: backstage-postgres
+            - name: POSTGRES_PORT
+              value: '5432'
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: backstage-postgres
+                  key: username
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: backstage-postgres
+                  key: password
+            # Login through Keycloak, with the client Crossplane created (deploy/keycloak)
+            - name: KEYCLOAK_METADATA_URL
+              value: https://keycloak.i.learncloudnative.eu/realms/beanscale/.well-known/openid-configuration
+            - name: KEYCLOAK_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: backstage-credentials
+                  key: clientID
+            - name: KEYCLOAK_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: backstage-credentials
+                  key: clientSecret
+            # Node: trust the course CA, too
+            - name: NODE_EXTRA_CA_CERTS
+              value: /etc/course-ca/ca.crt
+          # GITHUB_TOKEN, AUTH_GITHUB_CLIENT_ID, AUTH_GITHUB_CLIENT_SECRET,
+          # created by hand (see kustomization.yaml)
+          envFrom:
+            - secretRef:
+                name: backstage-github
+          # Database migrations make the first start slow
+          startupProbe:
+            httpGet:
+              path: /.backstage/health/v1/liveness
+              port: http
+            periodSeconds: 10
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /.backstage/health/v1/liveness
+              port: http
+            periodSeconds: 20
+          readinessProbe:
+            httpGet:
+              path: /.backstage/health/v1/readiness
+              port: http
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              memory: 2Gi
+          volumeMounts:
+            - name: app-config
+              mountPath: /etc/backstage
+              readOnly: true
+            - name: course-ca
+              mountPath: /etc/course-ca
+              readOnly: true
+      volumes:
+        - name: app-config
+          configMap:
+            name: backstage-app-config
+        - name: course-ca
+          secret:
+            secretName: course-ca
+            items:
+              - key: ca.crt
+                path: ca.crt
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backstage
+spec:
+  selector:
+    app: backstage
+  ports:
+    - port: 7007
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: backstage
+  annotations:
+    cert-manager.io/cluster-issuer: course-issuer
+spec:
+  ingressClassName: contour
+  tls:
+    - hosts:
+        - backstage.i.learncloudnative.eu
+      secretName: backstage-tls
+  rules:
+    - host: backstage.i.learncloudnative.eu
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: backstage
+                port:
+                  number: 7007

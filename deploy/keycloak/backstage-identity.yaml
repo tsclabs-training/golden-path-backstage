@@ -1,0 +1,25 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: backstage
+---
+# Backstage's identity in Keycloak, through the platform API ServiceIdentity
+# (lab-02, 07_service_identity_xrd.yaml + 08_service_identity_composition.yaml).
+# Creates the confidential client "backstage" in the realm beanscale;
+# credentials: Secret backstage-credentials (keys clientID, clientSecret).
+# Issuer for app-config.yaml (KEYCLOAK_METADATA_URL):
+#   https://keycloak.i.learncloudnative.eu/realms/beanscale/.well-known/openid-configuration
+apiVersion: platform.learncloudnative.eu/v1alpha1
+kind: ServiceIdentity
+metadata:
+  name: backstage
+  namespace: backstage
+spec:
+  login:
+    # Ingress on a port other than 443 (e.g. 8443)? Add it to the https:// URI.
+    redirectUris:
+      # yarn start on your machine (backend.baseUrl in app-config.yaml)
+      - http://localhost:7007/api/auth/oidc/handler/frame
+      # Backstage deployed in the cluster
+      - https://backstage.i.learncloudnative.eu/api/auth/oidc/handler/frame

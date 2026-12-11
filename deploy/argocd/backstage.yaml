@@ -1,0 +1,32 @@
+# Installs Backstage (deploy/backstage) into the golden-path cluster:
+# Backstage, its Postgres, the Keycloak client (via Crossplane) and the Ingress
+# https://backstage.i.learncloudnative.eu
+#
+# Needs lab 02 in the cluster (Keycloak, ServiceIdentity XRD + composition, Keycloak
+# ClusterProviderConfig) and the Secret backstage-github (see deploy/backstage/kustomization.yaml).
+#   kubectl apply -n argocd -f deploy/argocd/backstage.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: backstage
+  namespace: argocd
+spec:
+  destination:
+    namespace: backstage
+    server: https://kubernetes.default.svc
+  source:
+    # TODO: the GitHub repository this Backstage repo is pushed to
+    repoURL: https://github.com/<owner>/<repo>.git
+    targetRevision: main
+    path: deploy/backstage
+  project: default
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+      enabled: true
+    syncOptions:
+      - CreateNamespace=true
+      # ServiceIdentity (Crossplane) and Certificate (cert-manager) are custom resources;
+      # don't fail the dry run before their CRDs exist
+      - SkipDryRunOnMissingResource=true

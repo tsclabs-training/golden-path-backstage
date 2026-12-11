@@ -9,9 +9,10 @@ backend:
   # callers. When its value is "http://localhost:7007", it's strictly private
   # and can't be reached by others.
   baseUrl: http://localhost:7007
-  # The listener can also be expressed as a single <host>:<port> string. In this case we bind to
-  # all interfaces, the most permissive setting. The right value depends on your specific deployment.
-  listen: ':7007'
+  # An object, not the ':7007' shorthand: the Backstage Helm chart sets
+  # APP_CONFIG_backend_listen_port, which can only merge into an object
+  listen:
+    port: 7007
 
   # config options: https://node-postgres.com/apis/client
   database:
@@ -29,8 +30,33 @@ backend:
       #     $file: <file-path>/ca/server.crt
 
 auth:
+  environment: production
   providers:
-    guest: {}
+    oidc:
+      production:
+        metadataUrl: ${KEYCLOAK_METADATA_URL}
+        clientId: ${KEYCLOAK_CLIENT_ID}
+        clientSecret: ${KEYCLOAK_CLIENT_SECRET}
+        prompt: auto
+        signIn:
+          resolvers:
+            - resolver: emailLocalPartMatchingUserEntityName
+    # GitHub OAuth app: sign-in (shown when app.signIn.github is true), GitHub Insights and
+    # the scaffolder's RepoUrlPicker (requestUserCredentials) use it
+    github:
+      production:
+        clientId: ${AUTH_GITHUB_CLIENT_ID}
+        clientSecret: ${AUTH_GITHUB_CLIENT_SECRET}
+        signIn:
+          resolvers:
+            # GitHub login "jdoe" signs in as catalog User "jdoe"
+            - resolver: usernameMatchingUserEntityName
+
+# The container image ships mkdocs-techdocs-core, so TechDocs builds in-process
+# instead of starting a Docker container
+techdocs:
+  generator:
+    runIn: 'local'
 
 catalog:
   # Overrides the default list locations from app-config.yaml as these contain example data.

@@ -1,0 +1,75 @@
+# DEMONSTRATION ONLY: the database password in plain text, to keep the lab self-contained.
+# Postgres only reads it on first start.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: backstage-postgres
+type: kubernetes.io/basic-auth
+stringData:
+  username: backstage
+  password: backstage-demo-password
+---
+# Backstage creates one database per plugin, so its user needs CREATEDB;
+# the user from POSTGRES_USER is a superuser.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: backstage-postgres
+spec:
+  serviceName: backstage-postgres
+  selector:
+    matchLabels:
+      app: backstage-postgres
+  replicas: 1
+  template:
+    metadata:
+      labels:
+        app: backstage-postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17
+          ports:
+            - containerPort: 5432
+              name: postgres
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: backstage-postgres
+                  key: username
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: backstage-postgres
+                  key: password
+            - name: PGDATA
+              value: /data/pgdata
+          readinessProbe:
+            exec:
+              command: ['sh', '-c', 'pg_isready -U "$POSTGRES_USER"']
+            periodSeconds: 5
+          volumeMounts:
+            - mountPath: /data
+              name: postgres-data
+  volumeClaimTemplates:
+    - metadata:
+        name: postgres-data
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backstage-postgres
+spec:
+  selector:
+    app: backstage-postgres
+  type: ClusterIP
+  ports:
+    - port: 5432
+      targetPort: 5432

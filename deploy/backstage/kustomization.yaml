@@ -1,0 +1,30 @@
+# Backstage in the golden-path cluster: https://backstage.i.learncloudnative.eu
+# Installed by deploy/argocd/backstage.yaml.
+#
+# Create the GitHub Secret by hand before the first sync, it never goes into Git:
+#   kubectl create namespace backstage
+#   kubectl create secret generic backstage-github -n backstage \
+#     --from-literal=GITHUB_TOKEN=<personal access token> \
+#     --from-literal=AUTH_GITHUB_CLIENT_ID=<GitHub OAuth app client ID> \
+#     --from-literal=AUTH_GITHUB_CLIENT_SECRET=<GitHub OAuth app client secret>
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: backstage
+resources:
+  # Namespace + Keycloak client (ServiceIdentity -> Secret backstage-credentials)
+  - ../keycloak
+  - course-ca.yaml
+  - postgres.yaml
+  - rbac.yaml
+  - backstage.yaml
+configMapGenerator:
+  # Mounted as /etc/backstage/app-config.cluster.yaml, on top of the configs in the image.
+  # The name gets a content hash, so a config change rolls the Deployment.
+  - name: backstage-app-config
+    files:
+      - app-config.cluster.yaml
+images:
+  # The image built by .github/workflows/release.yaml
+  - name: backstage
+    newName: ghcr.io/tsclabs-training/golden-path-backstage
+    newTag: latest # TODO: a release tag, e.g. v1.1.0
